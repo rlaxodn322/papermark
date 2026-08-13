@@ -1,0 +1,74 @@
+{
+  "name": "papermark",
+  "productName": "PaperMark",
+  "version": "0.1.0",
+  "description": "가벼운 사내용 PDF 검토/주석 프로그램",
+  "private": true,
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "concurrently -k -n VITE,ELECTRON -c cyan,magenta \"vite\" \"wait-on tcp:5173 && cross-env VITE_DEV_SERVER_URL=http://localhost:5173 electron .\"",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "icon": "electron scripts/make-icon.cjs",
+    "pack": "npm run build && electron-builder --win --dir --config.win.signAndEditExecutable=false",
+    "pack:exe": "npm run build && electron-builder --win portable --config.win.signAndEditExecutable=false",
+    "dist": "npm run pack && node scripts/make-dist.mjs",
+    "pack:signed": "npm run build && electron-builder --win portable",
+    "pack:installer": "npm run build && electron-builder --win nsis",
+    "sample": "node scripts/make-sample.mjs",
+    "smoke": "electron scripts/smoke.cjs",
+    "interact": "electron scripts/interact.cjs",
+    "interact:text": "electron scripts/interact-text.cjs",
+    "interact:close": "electron scripts/interact-close.cjs",
+    "screenshot": "electron scripts/screenshot.cjs"
+  },
+  "dependencies": {
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "4.10.38",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "zustand": "^5.0.2"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.0",
+    "cross-env": "^7.0.3",
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.3",
+    "vite-plugin-static-copy": "^2.2.0",
+    "wait-on": "^8.0.1"
+  },
+  "build": {
+    "appId": "kr.co.cultureland.papermark",
+    "productName": "PaperMark",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "electron/**/*",
+      "dist/**/*",
+      "build/icon.png"
+    ],
+    "win": {
+      "target": [
+        "portable"
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "PaperMark-${version}-portable.exe"
+    },
+    "portable": {
+      "unpackDirName": "PaperMark"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "PaperMark-${version}-setup.exe"
+    },
+    "compression": "maximum"
+  }
+}
