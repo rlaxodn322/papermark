@@ -5,6 +5,7 @@ const path = require('node:path')
 const fs = require('node:fs')
 const os = require('node:os')
 const { pathToFileURL } = require('node:url')
+const scan = require('./scan.cjs')
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL
 
@@ -186,6 +187,16 @@ ipcMain.handle('open-dialog', async () => {
   return { path: p, name: path.basename(p), data: fs.readFileSync(p) }
 })
 
+ipcMain.handle('open-many-dialog', async () => {
+  const res = await dialog.showOpenDialog(mainWindow ?? undefined, {
+    title: '합칠 PDF 선택 (여러 개 가능)',
+    filters: [{ name: 'PDF 문서', extensions: ['pdf'] }],
+    properties: ['openFile', 'multiSelections'],
+  })
+  if (res.canceled) return []
+  return res.filePaths.map((p) => ({ path: p, name: path.basename(p), data: fs.readFileSync(p) }))
+})
+
 ipcMain.handle('save-dialog', async (_e, defaultPath, data) => {
   const res = await dialog.showSaveDialog(mainWindow ?? undefined, {
     title: '주석 포함 저장',
@@ -256,3 +267,6 @@ ipcMain.on('quit-app', () => {
   if (mainWindow) mainWindow.close()
   else app.quit()
 })
+
+// 스캔(WIA 직접 스캔 · 스캔 폴더 감시)과 설정 저장은 electron/scan.cjs 로 분리
+scan.register(ipcMain, () => mainWindow)

@@ -67,10 +67,20 @@ export function ToolIcon({ tool }: { tool: Tool }) {
   )
 }
 
-export function Glyph({ name }: { name: 'open' | 'save' | 'print' | 'undo' | 'redo' | 'zoomIn' | 'zoomOut' | 'fit' | 'panel' | 'trash' }) {
+export function Glyph({
+  name,
+}: {
+  name: 'open' | 'scan' | 'save' | 'print' | 'undo' | 'redo' | 'zoomIn' | 'zoomOut' | 'fit' | 'panel' | 'trash'
+}) {
   return (
     <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden>
       {name === 'open' && <path {...S} d="M3 7h6l2 2h10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />}
+      {name === 'scan' && (
+        <g {...S}>
+          <path d="M4 8V5h3M20 8V5h-3M4 16v3h3M20 16v3h-3" />
+          <path d="M3 12h18" strokeWidth={2.2} />
+        </g>
+      )}
       {name === 'save' && (
         <g {...S}>
           <path d="M12 3v11" />

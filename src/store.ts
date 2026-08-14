@@ -36,6 +36,20 @@ export interface ScrollReq {
   nonce: number
 }
 
+/** 모달 창 종류 */
+export type DialogKind = 'scan' | 'watch' | 'merge'
+
+/** 스캔 폴더 감시 상태 */
+export interface WatchState {
+  /** 감시 중인 폴더 (지정만 하고 감시는 꺼둘 수 있다) */
+  dir: string | null
+  on: boolean
+  /** 새 파일이 오면 현재 문서 뒤에 붙일지 (false 면 새 문서로 연다) */
+  append: boolean
+  /** 마지막으로 받은 파일 이름 — 감시 창에 표시 */
+  last: string | null
+}
+
 interface Store {
   doc: DocState | null
   annots: Annotation[]
@@ -51,8 +65,20 @@ interface Store {
   dirty: boolean
   busy: string | null
   scrollReq: ScrollReq | null
+  dialog: DialogKind | null
+  watch: WatchState
+  /** 이 PC 에 스캐너가 등록돼 있는지 (null = 아직 확인 전) */
+  hasScanner: boolean | null
 
-  setDoc(d: DocState | null): void
+  /**
+   * 문서 교체.
+   * keepAnnots 를 주면 주석·실행취소 기록을 유지한다 — 페이지를 **뒤에** 붙이는
+   * 병합 전용이다. 앞이나 중간에 끼우면 주석의 page 번호가 밀리므로 쓰면 안 된다.
+   */
+  setDoc(d: DocState | null, keepAnnots?: boolean): void
+  setDialog(d: DialogKind | null): void
+  setWatch(p: Partial<WatchState>): void
+  setHasScanner(v: boolean): void
   setTool(t: Tool): void
   setStyle(p: Partial<Style>): void
   setScale(s: number): void
@@ -112,18 +138,31 @@ export const useStore = create<Store>((set, get) => ({
   dirty: false,
   busy: null,
   scrollReq: null,
+  dialog: null,
+  watch: { dir: null, on: false, append: false, last: null },
+  hasScanner: null,
 
-  setDoc: (d) =>
-    set({
-      doc: d,
-      annots: [],
-      past: [],
-      future: [],
-      selected: null,
-      page: 1,
-      dirty: false,
-      scrollReq: null,
-    }),
+  setDoc: (d, keepAnnots = false) =>
+    set(() =>
+      keepAnnots
+        ? // 뒤에 붙인 경우: 1~N 페이지 번호가 그대로라 주석을 손댈 필요가 없다.
+          //   아직 파일로 저장되지 않은 상태이므로 dirty 를 세운다.
+          { doc: d, selected: null, dirty: true, scrollReq: null }
+        : {
+            doc: d,
+            annots: [],
+            past: [],
+            future: [],
+            selected: null,
+            page: 1,
+            dirty: false,
+            scrollReq: null,
+          }
+    ),
+
+  setDialog: (d) => set({ dialog: d }),
+  setWatch: (p) => set((s) => ({ watch: { ...s.watch, ...p } })),
+  setHasScanner: (v) => set({ hasScanner: v }),
 
   setTool: (t) => set((s) => ({ tool: t, style: styleForTool(t, s.style), selected: t === 'select' ? s.selected : null })),
   setStyle: (p) => set((s) => ({ style: { ...s.style, ...p } })),

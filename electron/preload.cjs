@@ -20,6 +20,11 @@ contextBridge.exposeInMainWorld('papermark', {
   readFile: async (filePath) => normalizeFile(await ipcRenderer.invoke('read-file', filePath)),
   openDialog: async () => normalizeFile(await ipcRenderer.invoke('open-dialog')),
 
+  openManyDialog: async () => {
+    const res = await ipcRenderer.invoke('open-many-dialog')
+    return (res || []).map(normalizeFile).filter(Boolean)
+  },
+
   saveDialog: (defaultPath, data) => ipcRenderer.invoke('save-dialog', defaultPath, data),
   showInFolder: (filePath) => ipcRenderer.invoke('show-in-folder', filePath),
   printPdf: (data) => ipcRenderer.invoke('print-pdf', data),
@@ -40,6 +45,28 @@ contextBridge.exposeInMainWorld('papermark', {
     ipcRenderer.on('open-path', handler)
     return () => ipcRenderer.removeListener('open-path', handler)
   },
+
+  // ── 스캔 ──────────────────────────────────────────────────────────────────
+  scanDevices: () => ipcRenderer.invoke('scan-devices'),
+  scanRun: (opts) => ipcRenderer.invoke('scan-run', opts),
+  scanCleanup: (dir) => ipcRenderer.invoke('scan-cleanup', dir),
+  onScanProgress: (cb) => {
+    const handler = (_e, n) => cb(n)
+    ipcRenderer.on('scan-progress', handler)
+    return () => ipcRenderer.removeListener('scan-progress', handler)
+  },
+
+  pickFolder: () => ipcRenderer.invoke('pick-folder'),
+  watchStart: (dir) => ipcRenderer.invoke('watch-start', dir),
+  watchStop: () => ipcRenderer.invoke('watch-stop'),
+  onWatchEvent: (cb) => {
+    const handler = (_e, msg) => cb(msg)
+    ipcRenderer.on('watch-event', handler)
+    return () => ipcRenderer.removeListener('watch-event', handler)
+  },
+
+  getSettings: () => ipcRenderer.invoke('get-settings'),
+  setSettings: (patch) => ipcRenderer.invoke('set-settings', patch),
 
   setDirty: (v) => ipcRenderer.send('set-dirty', !!v),
   forceClose: () => ipcRenderer.send('force-close'),

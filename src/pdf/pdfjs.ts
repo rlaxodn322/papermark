@@ -13,12 +13,25 @@ export { pdfjsLib }
 
 export class PdfOpenError extends Error {}
 
+export interface OpenOpts {
+  /**
+   * 주석·실행취소 기록을 유지한다. 기존 페이지 **뒤에** 페이지를 붙인 경우에만 안전하다
+   * (1~N 페이지 번호가 그대로이므로 주석을 다시 매길 필요가 없다).
+   */
+  keepAnnots?: boolean
+}
+
 /**
  * PDF 를 열어 스토어에 적재한다.
  * bytes 는 원본 그대로 보관하고, pdf.js 에는 복사본을 넘긴다.
  * (pdf.js 가 ArrayBuffer 를 워커로 transfer 하면서 detach 시키기 때문)
  */
-export async function openPdf(bytes: Uint8Array, name: string, filePath?: string): Promise<void> {
+export async function openPdf(
+  bytes: Uint8Array,
+  name: string,
+  filePath?: string,
+  opts: OpenOpts = {}
+): Promise<void> {
   const store = useStore.getState()
   store.setBusy('PDF 여는 중…')
   try {
@@ -52,7 +65,7 @@ export async function openPdf(bytes: Uint8Array, name: string, filePath?: string
     resetTextCache()
 
     const doc: DocState = { name, path: filePath, bytes, pdf, numPages: pdf.numPages, sizes }
-    useStore.getState().setDoc(doc)
+    useStore.getState().setDoc(doc, opts.keepAnnots)
   } catch (e: any) {
     const msg =
       e?.name === 'PasswordException'

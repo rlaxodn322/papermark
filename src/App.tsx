@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import { openFile, openPath, openViaDialog, printDoc, saveAs } from './fileOps'
+import { intakeWatchedFile } from './scan/scan'
 import { useStore } from './store'
 import { CommentPanel } from './ui/CommentPanel'
-import { MenuBar, fitWidth } from './ui/MenuBar'
+import { MergeDialog } from './ui/MergeDialog'
+import { MenuBar, fitWidth, openScanDialog } from './ui/MenuBar'
 import { PdfView } from './ui/PdfView'
+import { ScanDialog } from './ui/ScanDialog'
 import { StatusBar } from './ui/StatusBar'
 import { PropsBar, TOOLS, ToolRail } from './ui/Toolbar'
+import { WatchDialog } from './ui/WatchDialog'
 import { Glyph } from './ui/icons'
 
 const KEY_TO_TOOL = new Map(TOOLS.map((t) => [t.key, t.tool]))
@@ -21,6 +25,7 @@ export default function App() {
   const doc = useStore((s) => s.doc)
   const panelOpen = useStore((s) => s.panelOpen)
   const busy = useStore((s) => s.busy)
+  const dialog = useStore((s) => s.dialog)
   const [dragOver, setDragOver] = useState(false)
 
   // ── 시작 시 인자로 넘어온 파일 열기 ───────────────────────────────────────
@@ -31,6 +36,27 @@ export default function App() {
       if (f) openPath(f.path)
     })
     return b.onOpenPath((p) => openPath(p))
+  }, [])
+
+  // ── 스캐너 유무 확인 (스캔 버튼이 어느 창을 열지 정한다) ──────────────────
+  useEffect(() => {
+    const b = window.papermark
+    if (!b) return
+    b.scanDevices().then((res) => useStore.getState().setHasScanner(res.devices.length > 0))
+  }, [])
+
+  // ── 스캔 폴더 감시 결과 받기 (창을 닫아도 계속 동작한다) ──────────────────
+  useEffect(() => {
+    const b = window.papermark
+    if (!b) return
+    return b.onWatchEvent((e) => {
+      if (e.type === 'error') {
+        useStore.getState().setWatch({ on: false })
+        window.alert(e.message)
+        return
+      }
+      intakeWatchedFile(e.path, useStore.getState().watch.append ? 'append' : 'new')
+    })
   }, [])
 
   // ── 첫 문서를 열면 너비 맞춤 ─────────────────────────────────────────────
@@ -74,6 +100,8 @@ export default function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const s = useStore.getState()
+      // 모달이 떠 있는 동안에는 문서 단축키를 받지 않는다 (Esc 는 모달이 직접 처리)
+      if (s.dialog) return
       const mod = e.ctrlKey || e.metaKey
 
       if (mod) {
@@ -162,9 +190,14 @@ export default function App() {
                 <Glyph name="open" />
                 <h1>PDF 를 여기에 끌어다 놓으세요</h1>
                 <p>또는</p>
-                <button type="button" className="pm-btn pm-btn-primary pm-btn-lg" onClick={openViaDialog}>
-                  PDF 파일 선택
-                </button>
+                <div className="pm-empty-actions">
+                  <button type="button" className="pm-btn pm-btn-primary pm-btn-lg" onClick={openViaDialog}>
+                    PDF 파일 선택
+                  </button>
+                  <button type="button" className="pm-btn pm-btn-lg" onClick={openScanDialog}>
+                    스캔해서 열기
+                  </button>
+                </div>
                 <ul className="pm-empty-tips">
                   <li>
                     <b>취소선</b> — 잘못된 글자 위를 드래그하면 그 줄에 자동으로 빨간 선이 그어집니다
@@ -195,6 +228,10 @@ export default function App() {
           <div className="pm-busy-box">{busy}</div>
         </div>
       )}
+
+      {dialog === 'scan' && <ScanDialog />}
+      {dialog === 'watch' && <WatchDialog />}
+      {dialog === 'merge' && <MergeDialog />}
     </div>
   )
 }

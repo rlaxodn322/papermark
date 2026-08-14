@@ -20,6 +20,7 @@
     "interact": "electron scripts/interact.cjs",
     "interact:text": "electron scripts/interact-text.cjs",
     "interact:close": "electron scripts/interact-close.cjs",
+    "interact:scan": "electron scripts/interact-scan.cjs",
     "screenshot": "electron scripts/screenshot.cjs"
   },
   "dependencies": {

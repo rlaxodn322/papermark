@@ -1,7 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
-import { closeDoc, openViaDialog, printDoc, saveAs } from '../fileOps'
+import { appendViaDialog, closeDoc, openViaDialog, printDoc, saveAs } from '../fileOps'
 import { useStore } from '../store'
 import { Glyph } from './icons'
+
+/**
+ * 스캔 창 열기.
+ * 스캐너가 등록돼 있으면 직접 스캔, 없으면 폴더 감시로 보낸다 — 사용자가 어느 쪽인지
+ * 알 필요 없게 한다. (아직 확인 전이면 스캔 창이 직접 상황을 안내한다)
+ */
+export function openScanDialog() {
+  const s = useStore.getState()
+  s.setDialog(s.hasScanner === false ? 'watch' : 'scan')
+}
 
 export function fitWidth() {
   const s = useStore.getState()
@@ -73,6 +83,70 @@ function Menu({ label, items }: { label: string; items: MenuItem[] }) {
   )
 }
 
+/** 왼쪽은 바로 실행, 오른쪽 ▾ 는 관련 동작 목록을 연다 */
+function SplitButton({
+  label,
+  icon,
+  primary,
+  onClick,
+  items,
+}: {
+  label: string
+  icon: 'open' | 'scan'
+  primary?: boolean
+  onClick: () => void
+  items: MenuItem[]
+}) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('mousedown', onDown)
+    return () => document.removeEventListener('mousedown', onDown)
+  }, [open])
+
+  return (
+    <div className="pm-split" ref={ref}>
+      <button type="button" className={`pm-btn${primary ? ' pm-btn-primary' : ''}`} onClick={onClick}>
+        <Glyph name={icon} /> {label}
+      </button>
+      <button
+        type="button"
+        className={`pm-btn pm-split-caret${primary ? ' pm-btn-primary' : ''}${open ? ' is-open' : ''}`}
+        onClick={() => setOpen((v) => !v)}
+        title={`${label} 관련 기능`}
+      >
+        ▾
+      </button>
+      {open && (
+        <div className="pm-menu-pop pm-split-pop" role="menu">
+          {items.map((it, i) => (
+            <div key={i}>
+              {it.sep && <div className="pm-menu-sep" />}
+              <button
+                type="button"
+                className="pm-menu-item"
+                disabled={it.disabled}
+                onClick={() => {
+                  setOpen(false)
+                  it.run()
+                }}
+              >
+                <span>{it.label}</span>
+                {it.hint && <kbd>{it.hint}</kbd>}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function MenuBar() {
   const doc = useStore((s) => s.doc)
   const dirty = useStore((s) => s.dirty)
@@ -86,6 +160,18 @@ export function MenuBar() {
   const setPanelOpen = useStore((s) => s.setPanelOpen)
   const setScale = useStore((s) => s.setScale)
   const scale = useStore((s) => s.scale)
+  const setDialog = useStore((s) => s.setDialog)
+  const watching = useStore((s) => s.watch.on)
+
+  const scanItems: MenuItem[] = [
+    { label: '스캐너로 스캔…', run: () => setDialog('scan') },
+    { label: '스캔 폴더에서 받기…', run: () => setDialog('watch') },
+  ]
+  const openItems: MenuItem[] = [
+    { label: 'PDF 열기…', hint: 'Ctrl+O', run: openViaDialog },
+    { label: 'PDF 뒤에 붙이기…', run: appendViaDialog, disabled: !doc, sep: true },
+    { label: '여러 PDF 합치기…', run: () => setDialog('merge') },
+  ]
 
   return (
     <header className="pm-menubar">
@@ -95,6 +181,10 @@ export function MenuBar() {
         label="파일"
         items={[
           { label: 'PDF 열기…', hint: 'Ctrl+O', run: openViaDialog },
+          { label: 'PDF 뒤에 붙이기…', run: appendViaDialog, disabled: !doc },
+          { label: '여러 PDF 합치기…', run: () => setDialog('merge') },
+          { label: '스캐너로 스캔…', run: () => setDialog('scan'), sep: true },
+          { label: '스캔 폴더에서 받기…', run: () => setDialog('watch') },
           { label: '새 파일로 저장…', hint: 'Ctrl+S', run: saveAs, disabled: !doc, sep: true },
           { label: '인쇄…', hint: 'Ctrl+P', run: printDoc, disabled: !doc },
           { label: '닫기', run: closeDoc, disabled: !doc, sep: true },
@@ -122,9 +212,13 @@ export function MenuBar() {
       />
 
       <div className="pm-menubar-actions">
-        <button type="button" className="pm-btn pm-btn-primary" onClick={openViaDialog}>
-          <Glyph name="open" /> 열기
-        </button>
+        <SplitButton label="열기" icon="open" primary onClick={openViaDialog} items={openItems} />
+        <SplitButton label="스캔" icon="scan" onClick={openScanDialog} items={scanItems} />
+        {watching && (
+          <span className="pm-live" title="스캔 폴더를 감시하고 있습니다">
+            <i /> 스캔 대기
+          </span>
+        )}
         <button type="button" className="pm-btn" onClick={saveAs} disabled={!doc}>
           <Glyph name="save" /> 저장
         </button>

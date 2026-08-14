@@ -1,3 +1,4 @@
+import { MergeError, appendedName, mergeBytes } from './export/mergePdf'
 import { buildAnnotatedPdf, reviewFileName } from './export/savePdf'
 import { PdfOpenError, openPdf } from './pdf/pdfjs'
 import { useStore } from './store'
@@ -13,7 +14,8 @@ async function guard<T>(fn: () => Promise<T>): Promise<T | null> {
   try {
     return await fn()
   } catch (e: any) {
-    const msg = e instanceof PdfOpenError ? e.message : `작업에 실패했습니다.\n${e?.message ?? e}`
+    const known = e instanceof PdfOpenError || e instanceof MergeError
+    const msg = known ? e.message : `작업에 실패했습니다.\n${e?.message ?? e}`
     window.alert(msg)
     useStore.getState().setBusy(null)
     return null
@@ -58,6 +60,50 @@ export async function openFile(file: File, skipConfirm = false): Promise<void> {
   const buf = new Uint8Array(await file.arrayBuffer())
   const path = bridge()?.pathForFile(file) ?? undefined
   await guard(() => openPdf(buf, file.name, path))
+}
+
+/** 이미 메모리에 있는 바이트를 새 문서로 연다 (스캔 결과·병합 결과용) */
+export async function openBytes(bytes: Uint8Array, name: string): Promise<void> {
+  if (!(await confirmDiscard())) return
+  await guard(() => openPdf(bytes, name))
+}
+
+/**
+ * 현재 문서 **뒤에** 붙인다. 열린 문서가 없으면 그냥 연다.
+ * 페이지가 뒤에만 늘어나므로 기존 주석은 그대로 유지된다.
+ */
+export async function appendBytes(bytes: Uint8Array, name: string): Promise<void> {
+  const s = useStore.getState()
+  if (!s.doc) {
+    await guard(() => openPdf(bytes, name))
+    return
+  }
+  s.setBusy('붙이는 중…')
+  await guard(async () => {
+    const merged = await mergeBytes([s.doc!.bytes, bytes])
+    // path 는 원본 파일 것을 유지한다 — 저장할 때 같은 폴더가 기본값이 되도록.
+    await openPdf(merged, appendedName(s.doc!.name), s.doc!.path, { keepAnnots: true })
+    return true
+  })
+  useStore.getState().setBusy(null)
+}
+
+/** 파일 선택 → 현재 문서 뒤에 붙이기 */
+export async function appendViaDialog(): Promise<void> {
+  const b = bridge()
+  if (b) {
+    const f = await b.openDialog()
+    if (f) await appendBytes(f.data, f.name)
+    return
+  }
+  const input = document.createElement('input')
+  input.type = 'file'
+  input.accept = 'application/pdf,.pdf'
+  input.onchange = async () => {
+    const file = input.files?.[0]
+    if (file) await appendBytes(new Uint8Array(await file.arrayBuffer()), file.name)
+  }
+  input.click()
 }
 
 export async function openPath(p: string): Promise<void> {
